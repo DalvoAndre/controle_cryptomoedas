@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Criptomoedas</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f59e0b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34' fill='%230f172a' font-family='Arial,sans-serif' font-weight='bold'%3E%E2%82%BF%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            slate: {
+              850: '#151e32',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .mic-recording {
+      animation: pulse-ring 1.5s infinite;
+      background-color: #ef4444 !important;
+      color: white !important;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal de confirmação -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold mb-2">Confirmar ação</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-400 mb-6">Tem certeza que deseja continuar?</p>
+      <div class="flex justify-end gap-3">
+        <button type="button" id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition cursor-pointer">Cancelar</button>
+        <button type="button" id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition cursor-pointer">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de edição de cripto -->
+  <div id="edit-crypto-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 id="edit-title" class="text-lg font-bold mb-1">Editar posição</h3>
+      <p id="edit-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mb-4"></p>
+
+      <div class="space-y-3 mb-5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rótulo / Identificação</label>
+          <input type="text" id="edit-name" placeholder="Ex: Bitcoin Nubank, Bitcoin Binance, Tron" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Medida</label>
+            <select id="edit-unit" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold dark:[color-scheme:dark]">
+              <option value="btc">Quantidade da moeda</option>
+              <option value="percent">% de 1 unidade</option>
+              <option value="brl">Valor em R$</option>
+            </select>
+          </div>
+          <div>
+            <label id="edit-holding-label" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Quantidade atual</label>
+            <input type="number" step="any" id="edit-holding" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold" />
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">Sobrescrever valor total em R$ (opcional)</label>
+            <button type="button" onclick="document.getElementById('edit-manual-brl').value = ''" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">Usar cotação automática</button>
+          </div>
+          <input type="number" step="0.01" id="edit-manual-brl" placeholder="Deixe vazio para calcular pela cotação" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:outline-none text-sm font-semibold" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3">
+        <button type="button" id="edit-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition cursor-pointer">Cancelar</button>
+        <button type="button" id="edit-save" class="px-4 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 transition cursor-pointer">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-slate-950 font-bold text-xl shadow-lg shadow-amber-500/20">
+          ₿
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Carteira <span class="text-amber-500">Cripto</span></h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Consulta CoinGecko (BRL & USD) • Valores bruto e líquido pós-venda</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div class="flex items-center gap-2 bg-rose-500/10 border border-rose-500/30 px-3 py-2 rounded-xl" title="Desconto aplicado para simular os custos de venda">
+          <i data-lucide="percent" class="w-4 h-4 text-rose-500"></i>
+          <span class="text-xs font-semibold text-rose-600 dark:text-rose-400">Custo pós-venda:</span>
+          <input
+            type="number"
+            id="sale-fee-input"
+            min="0"
+            max="50"
+            step="0.1"
+            value="1.5"
+            oninput="handleFeeChange()"
+            class="w-14 bg-transparent text-sm font-bold text-rose-600 dark:text-rose-400 focus:outline-none text-right"
+          />
+          <span class="text-xs font-bold text-rose-500">%</span>
+        </div>
+
+        <button type="button" id="refresh-quotes-btn" onclick="fetchCryptoPrices([], true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-500"></i>
+          Atualizar Cotações
+        </button>
+
+        <button type="button" id="theme-toggle" title="Alternar tema" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-700"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Cards de Resumo: Bruto, Custo Venda, Líquido + Simulador BTC Travado -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total de Mercado</span>
+          <div class="p-2 rounded-lg bg-amber-500/10 text-amber-500">
+            <i data-lucide="coins" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="total-gross-display" class="text-2xl font-bold text-amber-600 dark:text-amber-400 tracking-tight">R$ 0,00</div>
+        <p id="total-count-label" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 posição(ões) cadastrada(s)</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-rose-500/20 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Valor de Venda (<span id="card-fee-pct">1,5%</span>)</span>
+          <div class="p-2 rounded-lg bg-rose-500/10 text-rose-500">
+            <i data-lucide="trending-down" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="total-fee-display" class="text-2xl font-bold text-rose-600 dark:text-rose-400 tracking-tight">- R$ 0,00</div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Desconto estimado sobre o total</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-emerald-500/30 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Venda Líquida</span>
+          <div class="p-2 rounded-lg bg-emerald-500/10 text-emerald-500">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="total-net-display" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">R$ 0,00</div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sobra após desconto de <span id="card-fee-pct-sub">1,5%</span></p>
+      </div>
+
+      <!-- Barra Travada: Simulador de Compra BTC -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border-2 border-indigo-500/40 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2 gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-500 flex items-center gap-1">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+              Aporte BTC
+            </span>
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-0.5">
+              <span class="text-[11px] font-semibold text-slate-400">R$</span>
+              <input
+                type="number"
+                id="buy-budget-input"
+                min="0"
+                step="0.01"
+                value="5295"
+                oninput="handleBuyBudgetChange()"
+                aria-label="Valor disponível para investir em Bitcoin"
+                class="w-24 bg-transparent text-sm font-bold text-indigo-500 dark:text-indigo-400 focus:outline-none text-right"
+              />
+            </div>
+          </div>
+
+          <div id="buy-btc-amount" class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Aguardando BTC...
+          </div>
+        </div>
+
+        <p id="buy-btc-meta" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+          Baseado na cotação atual do Bitcoin
+        </p>
+      </div>
+    </section>
+
+    <!-- Adicionar Cripto -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <label for="smart-input" class="text-sm font-semibold flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          Adicionar criptomoeda (digite ou fale)
+        </label>
+        <span id="voice-status" class="text-xs text-slate-500 dark:text-slate-400">
+          Ex: "bitcoin Nubank 1500 reais", "bitcoin Binance 0,25%" ou "tron 500 trx"
+        </span>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="flex-1 flex items-center gap-2">
+          <input
+            type="text"
+            id="smart-input"
+            placeholder="Ex: bitcoin Nubank R$ 1.500, bitcoin Binance 0,25%, tron 500 trx..."
+            class="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-sm sm:text-base transition"
+          />
+          <button
+            type="button"
+            id="mic-btn"
+            title="Clique para falar por voz"
+            class="shrink-0 px-3.5 py-3.5 rounded-xl bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-amber-500 hover:border-amber-500 hover:text-slate-950 transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <i data-lucide="mic" class="w-5 h-5"></i>
+            <span id="mic-label" class="hidden md:inline text-xs font-semibold">Voz</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="add-btn"
+          onclick="addCryptoEntry()"
+          class="px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          <span>Adicionar</span>
+        </button>
+      </div>
+
+      <!-- Prévia e ajuste rápido -->
+      <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+        <div class="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-lg">
+          <span class="text-amber-700 dark:text-amber-300 font-medium">Rótulo/Moeda:</span>
+          <input type="text" id="asset-name-input" placeholder="Ex: Bitcoin Nubank" oninput="updateLivePreview()" class="w-40 bg-transparent font-bold text-amber-600 dark:text-amber-400 focus:outline-none" />
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg">
+          <span class="text-slate-500 dark:text-slate-400">Medida:</span>
+          <select id="crypto-unit" onchange="updateLivePreview()" class="bg-transparent font-bold text-amber-600 dark:text-amber-400 focus:outline-none cursor-pointer dark:[color-scheme:dark]">
+            <option value="btc">Quantidade da moeda</option>
+            <option value="percent">% de 1 unidade</option>
+            <option value="brl">Valor em R$</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg">
+          <span id="crypto-holding-label" class="text-slate-500 dark:text-slate-400">Qtd:</span>
+          <input type="number" step="any" id="crypto-holding-input" placeholder="0.002" oninput="updateLivePreview()" class="w-28 bg-transparent font-bold text-amber-600 dark:text-amber-400 focus:outline-none" />
+        </div>
+
+        <div id="live-brl-badge" class="flex flex-wrap items-center gap-2 text-xs font-semibold"></div>
+      </div>
+    </section>
+
+    <!-- Lista de Criptomoedas -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <i data-lucide="list" class="w-5 h-5 text-amber-500"></i>
+            Minhas Criptomoedas
+          </h2>
+          <div id="crypto-quotes-summary" class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-amber-500 font-semibold">Carregando cotações...</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            <span id="crypto-quote-source">CoinGecko API</span>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportJSON()" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5 text-blue-500"></i>
+            Backup JSON
+          </button>
+          <label class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-500"></i>
+            Importar JSON
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+          </label>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-850 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+              <th class="py-3.5 px-4 font-semibold">Moeda / Rótulo</th>
+              <th class="py-3.5 px-4 font-semibold">Quantidade</th>
+              <th class="py-3.5 px-4 font-semibold text-right">Valor Bruto</th>
+              <th class="py-3.5 px-4 font-semibold text-right text-emerald-600 dark:text-emerald-400">
+                Pós-Venda (-<span id="th-fee-pct">1,5%</span>)
+              </th>
+              <th class="py-3.5 px-4 font-semibold text-center">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="crypto-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+        </table>
+      </div>
+
+      <div id="empty-msg" class="hidden py-10 px-4 text-center text-sm text-slate-400">
+        Nenhuma criptomoeda cadastrada ainda. Digite acima (ex.: <strong>"bitcoin Nubank 1500 reais"</strong>) ou importe seu backup JSON anterior.
+      </div>
+
+      <!-- Resumo separado Bitcoin Binance -->
+      <div id="binance-btc-summary" class="hidden m-4 flex-wrap items-center justify-between gap-2 text-xs sm:text-sm bg-amber-500/10 px-4 py-3 rounded-xl border border-amber-500/30">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md font-bold bg-amber-500 text-slate-950 text-xs">Bitcoin Binance (Separado)</span>
+          <span id="binance-btc-detail" class="text-slate-600 dark:text-slate-300 font-medium"></span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span class="font-bold text-amber-600 dark:text-amber-400">Bruto: <span id="binance-btc-gross">R$ 0,00</span></span>
+          <span class="font-bold text-emerald-600 dark:text-emerald-400">Líquido: <span id="binance-btc-net">R$ 0,00</span></span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'controle_cripto_local_v1';
+    const CRYPTO_CACHE_KEY = 'controle_gastos_crypto_quotes_v1';
+    const FEE_STORAGE_KEY = 'controle_cripto_taxa_venda_v1';
+    const BUY_BUDGET_KEY = 'controle_cripto_aporte_btc_v1';
+    const THEME_KEY = 'controle_gastos_theme_v1';
+
+    const CRYPTO_ALIAS_TO_ID = {
+      'btc': 'bitcoin',
+      'bitcoin': 'bitcoin',
+      'bitcoins': 'bitcoin',
+      'trx': 'tron',
+      'tron': 'tron',
+      'eth': 'ethereum',
+      'ethereum': 'ethereum',
+      'sol': 'solana',
+      'solana': 'solana',
+      'ada': 'cardano',
+      'cardano': 'cardano',
+      'xrp': 'ripple',
+      'ripple': 'ripple',
+      'doge': 'dogecoin',
+      'dogecoin': 'dogecoin',
+      'link': 'chainlink',
+      'chainlink': 'chainlink',
+      'dot': 'polkadot',
+      'polkadot': 'polkadot',
+      'ltc': 'litecoin',
+      'litecoin': 'litecoin',
+      'matic': 'polygon-ecosystem-token',
+      'pol': 'polygon-ecosystem-token',
+      'polygon': 'polygon-ecosystem-token',
+      'avax': 'avalanche-2',
+      'avalanche': 'avalanche-2',
+      'usdt': 'tether',
+      'tether': 'tether',
+      'bnb': 'binancecoin'
+    };
+
+    let holdings = [];
+    // Estrutura: { [coinId]: { brl: number, usd: number } }
+    let cryptoQuotes = {};
+    let cryptoQuoteUpdatedAt = null;
+    let cryptoQuoteFromCache = false;
+    let saleFeePct = 1.5;
+    let buyBudgetBRL = 5295;
+    let editingId = null;
+    let recognition = null;
+    let isRecording = false;
+
+    function getTodayISO() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatBRL(value) {
+      return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatUSD(value) {
+      return Number(value || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    }
+
+    function formatPct(value) {
+      return `${Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`;
+    }
+
+    function parseNumberPT(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return NaN;
+      if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
+      if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) return parseFloat(s.replace(/\./g, ''));
+      return parseFloat(s);
+    }
+
+    function getQuote(coinId, currency = 'brl') {
+      const entry = cryptoQuotes[String(coinId || 'bitcoin').toLowerCase()];
+      if (!entry) return 0;
+      if (typeof entry === 'number') return currency === 'brl' ? entry : 0;
+      return Number(entry[currency]) || 0;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : 'bg-slate-900 text-white dark:bg-slate-800 border border-slate-700';
+
+      toast.className = `${colorClass} px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium pointer-events-auto transition-all duration-300`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function openConfirmModal({ title, message, okText = 'Confirmar', onConfirm }) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const okBtn = document.getElementById('confirm-ok');
+      const cancelBtn = document.getElementById('confirm-cancel');
+      okBtn.textContent = okText;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.removeEventListener('click', handleOk);
+        cancelBtn.removeEventListener('click', handleCancel);
+      };
+      const handleOk = () => { cleanup(); if (onConfirm) onConfirm(); };
+      const handleCancel = () => cleanup();
+
+      okBtn.addEventListener('click', handleOk);
+      cancelBtn.addEventListener('click', handleCancel);
+    }
+
+    function loadState() {
+      try {
+        const savedFee = parseFloat(localStorage.getItem(FEE_STORAGE_KEY));
+        if (!isNaN(savedFee) && savedFee >= 0 && savedFee <= 50) saleFeePct = savedFee;
+        document.getElementById('sale-fee-input').value = saleFeePct;
+
+        const savedBudget = parseFloat(localStorage.getItem(BUY_BUDGET_KEY));
+        if (!isNaN(savedBudget) && savedBudget >= 0) buyBudgetBRL = savedBudget;
+        document.getElementById('buy-budget-input').value = buyBudgetBRL;
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+        holdings = raw ? (JSON.parse(raw) || []) : [];
+
+        const cacheRaw = localStorage.getItem(CRYPTO_CACHE_KEY);
+        if (cacheRaw) {
+          const parsed = JSON.parse(cacheRaw);
+          if (parsed?.quotes) {
+            const normalized = {};
+            Object.entries(parsed.quotes).forEach(([id, val]) => {
+              if (typeof val === 'number') {
+                normalized[id] = { brl: val, usd: 0 };
+              } else if (val && typeof val === 'object') {
+                normalized[id] = { brl: Number(val.brl) || 0, usd: Number(val.usd) || 0 };
+              }
+            });
+            cryptoQuotes = normalized;
+            cryptoQuoteUpdatedAt = parsed.updatedAt || null;
+            cryptoQuoteFromCache = true;
+          }
+        }
+      } catch (err) {
+        console.error('Erro ao carregar dados:', err);
+      }
+    }
+
+    function saveHoldings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(holdings));
+    }
+
+    function saveCachedQuotes() {
+      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      localStorage.setItem(CRYPTO_CACHE_KEY, JSON.stringify({
+        quotes: cryptoQuotes,
+        updatedAt: nowStr
+      }));
+      cryptoQuoteUpdatedAt = nowStr;
+    }
+
+    function handleFeeChange() {
+      const val = parseFloat(document.getElementById('sale-fee-input').value);
+      saleFeePct = (!isNaN(val) && val >= 0 && val <= 50) ? val : 0;
+      localStorage.setItem(FEE_STORAGE_KEY, String(saleFeePct));
+      renderAll();
+      updateLivePreview();
+    }
+
+    function handleBuyBudgetChange() {
+      const val = parseFloat(document.getElementById('buy-budget-input').value);
+      buyBudgetBRL = (!isNaN(val) && val >= 0) ? val : 0;
+      localStorage.setItem(BUY_BUDGET_KEY, String(buyBudgetBRL));
+      renderBuySimulator();
+    }
+
+    function calcNetValue(grossValue) {
+      return Number((grossValue * (1 - saleFeePct / 100)).toFixed(2));
+    }
+
+    function renderBuySimulator() {
+      const amountEl = document.getElementById('buy-btc-amount');
+      const metaEl = document.getElementById('buy-btc-meta');
+      const btcBRL = getQuote('bitcoin', 'brl');
+      const btcUSD = getQuote('bitcoin', 'usd');
+
+      if (buyBudgetBRL <= 0) {
+        amountEl.textContent = '0 BTC';
+        metaEl.textContent = 'Digite um valor em R$ para simular';
+        return;
+      }
+
+      if (btcBRL <= 0) {
+        amountEl.textContent = 'Aguardando BTC...';
+        metaEl.textContent = 'Clique em Atualizar Cotações';
+        return;
+      }
+
+      const btcBought = buyBudgetBRL / btcBRL;
+      const pctOfBtc = btcBought * 100;
+      const netIfSoldNow = calcNetValue(buyBudgetBRL);
+      const usdEquiv = btcUSD > 0 ? ` • ≈ ${formatUSD(btcBought * btcUSD)}` : '';
+
+      amountEl.textContent = `${btcBought.toLocaleString('pt-BR', { minimumFractionDigits: 6, maximumFractionDigits: 8 })} BTC`;
+      metaEl.textContent = `${pctOfBtc.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% de 1 BTC${usdEquiv} • Líquido: ${formatBRL(netIfSoldNow)}`;
+    }
+
+    function resolveCryptoCoinId(itemOrText) {
+      if (itemOrText && typeof itemOrText === 'object') {
+        if (itemOrText.coinId) return String(itemOrText.coinId).toLowerCase();
+        return resolveCryptoCoinId(itemOrText.name || '');
+      }
+      const raw = String(itemOrText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (/\b(bitcoin|btc|bitcoins)\b/.test(raw)) return 'bitcoin';
+
+      const tokens = raw.match(/[a-z0-9-]+/g) || [];
+      for (const tk of tokens) {
+        if (CRYPTO_ALIAS_TO_ID[tk]) return CRYPTO_ALIAS_TO_ID[tk];
+      }
+
+      const cleaned = raw
+        .replace(/\b(cripto|criptomoeda|moeda|de|do|da|em|no|na|tenho|comprei|valor|reais?|real|por\s*cento|pct|unidade|unidades)\b/g, ' ')
+        .replace(/r\$\s*/gi, ' ')
+        .replace(/\d+(?:[.,]\d+)?%?/g, ' ')
+        .trim();
+      const firstWord = cleaned.split(/\s+/)[0] || '';
+      return CRYPTO_ALIAS_TO_ID[firstWord] || firstWord || 'bitcoin';
+    }
+
+    function getActiveCoinIds() {
+      const set = new Set(['bitcoin']);
+      holdings.forEach(h => {
+        const cid = resolveCryptoCoinId(h);
+        if (cid) set.add(cid);
+      });
+      return [...set];
+    }
+
+    function computeCryptoValueBRL(coinId, unit, holdingAmount) {
+      const num = Number(holdingAmount) || 0;
+      if (num <= 0) return 0;
+      if (unit === 'brl') return Number(num.toFixed(2));
+
+      const quote = getQuote(coinId, 'brl');
+      if (quote <= 0) return 0;
+      return unit === 'percent'
+        ? Number(((quote * num) / 100).toFixed(2))
+        : Number((quote * num).toFixed(2));
+    }
+
+    function getItemGrossBRL(item) {
+      if (Number(item.manualAmountBRL) > 0) return Number(Number(item.manualAmountBRL).toFixed(2));
+      return computeCryptoValueBRL(resolveCryptoCoinId(item), item.unit, item.holdingValue);
+    }
+
+    function isBinanceBtcItem(item) {
+      return resolveCryptoCoinId(item) === 'bitcoin' && /\bbinance\b/i.test(String(item.name || ''));
+    }
+
+    async function fetchCryptoPrices(extraIds = [], notifyUser = false) {
+      const idsSet = new Set(getActiveCoinIds());
+      (extraIds || []).forEach(id => { if (id) idsSet.add(String(id).toLowerCase()); });
+      const idsList = [...idsSet].filter(Boolean);
+      if (idsList.length === 0) return;
+
+      try {
+        const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(idsList.join(','))}&vs_currencies=brl,usd`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        let updatedAny = false;
+        idsList.forEach(id => {
+          const brl = Number(data?.[id]?.brl) || 0;
+          const usd = Number(data?.[id]?.usd) || 0;
+          if (brl > 0 || usd > 0) {
+            cryptoQuotes[id] = {
+              brl: brl || getQuote(id, 'brl'),
+              usd: usd || getQuote(id, 'usd')
+            };
+            updatedAny = true;
+          }
+        });
+        if (!updatedAny) throw new Error('Nenhuma cotação retornada');
+
+        cryptoQuoteFromCache = false;
+        saveCachedQuotes();
+        renderAll();
+        updateLivePreview();
+        if (notifyUser) {
+          const btcBRL = getQuote('bitcoin', 'brl');
+          const btcUSD = getQuote('bitcoin', 'usd');
+          showToast(
+            btcBRL > 0
+              ? `Atualizado! BTC: ${formatBRL(btcBRL)} (${formatUSD(btcUSD)})`
+              : 'Cotações atualizadas!',
+            'success'
+          );
+        }
+      } catch (err) {
+        renderAll();
+        if (notifyUser) showToast('Não foi possível atualizar agora. Usando último cache salvo.', 'error');
+      }
+    }
+
+    function extractHoldingFromText(text) {
+      const brlMatch = text.match(/(?:r\$\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*reais?)/i);
+      if (brlMatch) {
+        const val = parseNumberPT(brlMatch[1] || brlMatch[2]);
+        if (!isNaN(val) && val > 0) return { unit: 'brl', value: val };
+      }
+
+      const pctMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:%|por\s*cento)/i);
+      if (pctMatch) {
+        const val = parseNumberPT(pctMatch[1]);
+        if (!isNaN(val) && val > 0) return { unit: 'percent', value: val };
+      }
+
+      const numMatch = text.match(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,8})?|\d+(?:[.,]\d+)?)/);
+      if (numMatch) {
+        const val = parseNumberPT(numMatch[1]);
+        if (!isNaN(val) && val > 0) return { unit: 'btc', value: val };
+      }
+      return null;
+    }
+
+    function handleSmartInput() {
+      const raw = document.getElementById('smart-input').value.trim();
+      if (!raw) return;
+
+      const parsed = extractHoldingFromText(raw);
+      const coinId = resolveCryptoCoinId(raw);
+      const cleanName = raw
+        .replace(/r\$\s*\d+(?:[.,]\d+)*/gi, ' ')
+        .replace(/(\d+(?:[.,]\d+)?)\s*(?:%|por\s*cento|reais?|real|btc|bitcoins?|trx|tron|eth|ethereum|sol|solana|ada|cardano|xrp|ripple|doge|dogecoin|usdt|bnb)\b/gi, ' ')
+        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+        .replace(/\b(tenho|comprei|investimento|cripto|criptomoeda|em|no|na|de|do|da|valor)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      document.getElementById('asset-name-input').value = cleanName || (coinId === 'bitcoin' ? 'Bitcoin' : coinId.charAt(0).toUpperCase() + coinId.slice(1));
+      if (parsed) {
+        document.getElementById('crypto-unit').value = parsed.unit;
+        document.getElementById('crypto-holding-input').value = parsed.value;
+      }
+      updateLivePreview();
+    }
+
+    function updateLivePreview() {
+      const badge = document.getElementById('live-brl-badge');
+      const name = document.getElementById('asset-name-input').value.trim();
+      const unit = document.getElementById('crypto-unit').value;
+      const holdingLabel = document.getElementById('crypto-holding-label');
+      const val = parseFloat(document.getElementById('crypto-holding-input').value);
+      const coinId = resolveCryptoCoinId(name || document.getElementById('smart-input').value);
+      const symbol = coinId === 'bitcoin' ? 'BTC' : coinId.toUpperCase();
+
+      holdingLabel.textContent = unit === 'brl' ? 'Valor R$:' : (unit === 'percent' ? '%:' : 'Qtd:');
+
+      if (isNaN(val) || val <= 0) {
+        badge.innerHTML = '';
+        return;
+      }
+
+      const quoteBRL = getQuote(coinId, 'brl');
+      const quoteUSD = getQuote(coinId, 'usd');
+
+      if (unit === 'brl') {
+        const net = calcNetValue(val);
+        const eqText = quoteBRL > 0 ? ` • ≈ ${(val / quoteBRL).toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${symbol}` : '';
+        badge.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">Bruto: ${formatBRL(val)}${eqText}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Líquido (-${formatPct(saleFeePct)}): ${formatBRL(net)}</span>
+        `;
+        return;
+      }
+
+      if (!quoteBRL) {
+        badge.innerHTML = `<span class="text-slate-400">(aguardando ${symbol})</span>`;
+        return;
+      }
+      const gross = computeCryptoValueBRL(coinId, unit, val);
+      const net = calcNetValue(gross);
+      const usdPart = quoteUSD > 0
+        ? ` • ${formatUSD(unit === 'percent' ? (quoteUSD * val) / 100 : quoteUSD * val)}`
+        : '';
+      badge.innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">Bruto: ${formatBRL(gross)}${usdPart}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Líquido (-${formatPct(saleFeePct)}): ${formatBRL(net)}</span>
+      `;
+    }
+
+    async function addCryptoEntry() {
+      const rawName = (document.getElementById('asset-name-input').value || '').trim();
+      const unit = document.getElementById('crypto-unit').value;
+      const holdingVal = parseFloat(document.getElementById('crypto-holding-input').value);
+
+      if (isNaN(holdingVal) || holdingVal <= 0) {
+        showToast('Informe a quantidade, % ou valor em R$ da criptomoeda.', 'error');
+        document.getElementById('crypto-holding-input').focus();
+        return;
+      }
+
+      const coinId = resolveCryptoCoinId(rawName || document.getElementById('smart-input').value);
+      const label = rawName || (coinId === 'bitcoin' ? 'Bitcoin' : coinId.charAt(0).toUpperCase() + coinId.slice(1));
+
+      holdings.push({
+        id: `crypto_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date: getTodayISO(),
+        name: label,
+        coinId,
+        unit,
+        holdingValue: Number(holdingVal),
+        manualAmountBRL: unit === 'brl' ? Number(holdingVal.toFixed(2)) : null
+      });
+      saveHoldings();
+      renderAll();
+
+      if (!getQuote(coinId, 'brl')) {
+        await fetchCryptoPrices([coinId], false);
+      }
+
+      document.getElementById('smart-input').value = '';
+      document.getElementById('asset-name-input').value = '';
+      document.getElementById('crypto-holding-input').value = '';
+      document.getElementById('live-brl-badge').innerHTML = '';
+      showToast(`${label} adicionado!`, 'success');
+    }
+
+    function syncEditModalLabel() {
+      const unit = document.getElementById('edit-unit').value;
+      document.getElementById('edit-holding-label').textContent =
+        unit === 'brl' ? 'Valor em R$' : (unit === 'percent' ? '% de 1 unidade' : 'Quantidade atual');
+    }
+
+    function openEditModal(id) {
+      const item = holdings.find(h => h.id === id);
+      if (!item) return;
+      editingId = id;
+      const coinId = resolveCryptoCoinId(item);
+      const quoteBRL = getQuote(coinId, 'brl');
+      const quoteUSD = getQuote(coinId, 'usd');
+
+      document.getElementById('edit-title').textContent = `Editar ${item.name}`;
+      document.getElementById('edit-subtitle').textContent =
+        `Cotação ${coinId.toUpperCase()}: ${quoteBRL > 0 ? `${formatBRL(quoteBRL)} • ${formatUSD(quoteUSD)}` : 'pendente'}`;
+      document.getElementById('edit-name').value = item.name || '';
+      document.getElementById('edit-unit').value = ['btc', 'percent', 'brl'].includes(item.unit) ? item.unit : 'btc';
+      document.getElementById('edit-holding').value = item.holdingValue ?? 0;
+      document.getElementById('edit-manual-brl').value = item.unit !== 'brl' && Number(item.manualAmountBRL) > 0 ? Number(item.manualAmountBRL) : '';
+      syncEditModalLabel();
+
+      const modal = document.getElementById('edit-crypto-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      editingId = null;
+      const modal = document.getElementById('edit-crypto-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveEdit() {
+      const item = holdings.find(h => h.id === editingId);
+      if (!item) return;
+
+      const newName = (document.getElementById('edit-name').value || item.name).trim();
+      const newUnit = ['btc', 'percent', 'brl'].includes(document.getElementById('edit-unit').value)
+        ? document.getElementById('edit-unit').value
+        : 'btc';
+      const newHolding = parseFloat(document.getElementById('edit-holding').value);
+      const rawManual = document.getElementById('edit-manual-brl').value.trim();
+      const parsedManual = rawManual === '' ? NaN : parseNumberPT(rawManual);
+
+      if (isNaN(newHolding) || newHolding <= 0) {
+        showToast('Informe um valor válido maior que zero.', 'error');
+        return;
+      }
+
+      item.name = newName;
+      item.unit = newUnit;
+      item.holdingValue = Number(newHolding);
+      item.coinId = resolveCryptoCoinId({ name: newName, coinId: item.coinId });
+
+      if (newUnit === 'brl') {
+        item.manualAmountBRL = Number(newHolding.toFixed(2));
+      } else {
+        item.manualAmountBRL = (!isNaN(parsedManual) && parsedManual > 0) ? Number(parsedManual.toFixed(2)) : null;
+      }
+
+      saveHoldings();
+      if (!item.manualAmountBRL && !getQuote(item.coinId, 'brl')) {
+        await fetchCryptoPrices([item.coinId], false);
+      }
+      closeEditModal();
+      renderAll();
+      showToast(`${item.name} atualizado.`, 'success');
+    }
+
+    function deleteHolding(id) {
+      const item = holdings.find(h => h.id === id);
+      if (!item) return;
+      openConfirmModal({
+        title: 'Excluir criptomoeda',
+        message: `Remover "${item.name}" da carteira?`,
+        okText: 'Excluir',
+        onConfirm: () => {
+          holdings = holdings.filter(h => h.id !== id);
+          saveHoldings();
+          renderAll();
+          showToast('Posição removida.', 'info');
+        }
+      });
+    }
+
+    function renderQuotesBar() {
+      const summaryEl = document.getElementById('crypto-quotes-summary');
+      const ids = getActiveCoinIds();
+
+      summaryEl.innerHTML = ids.map(id => {
+        const label = id === 'bitcoin' ? 'BTC' : id.toUpperCase();
+        const brl = getQuote(id, 'brl');
+        const usd = getQuote(id, 'usd');
+        const text = brl > 0 || usd > 0
+          ? `${label}: ${brl > 0 ? formatBRL(brl) : '—'} <span class="text-sky-500 dark:text-sky-400">(${usd > 0 ? formatUSD(usd) : '—'})</span>`
+          : `${label}: pendente`;
+        return `<span class="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 font-semibold text-amber-600 dark:text-amber-400">${text}</span>`;
+      }).join('');
+
+      const hasAnyPrice = ids.some(id => getQuote(id, 'brl') > 0 || getQuote(id, 'usd') > 0);
+      document.getElementById('crypto-quote-source').textContent = hasAnyPrice
+        ? `CoinGecko${cryptoQuoteFromCache ? ' (cache)' : ' (ao vivo)'}${cryptoQuoteUpdatedAt ? ` • às ${cryptoQuoteUpdatedAt}` : ''}`
+        : 'Clique em Atualizar Cotações';
+    }
+
+    function renderAll() {
+      const feeText = formatPct(saleFeePct);
+      document.getElementById('card-fee-pct').textContent = feeText;
+      document.getElementById('card-fee-pct-sub').textContent = feeText;
+      document.getElementById('th-fee-pct').textContent = feeText;
+
+      renderQuotesBar();
+
+      const tbody = document.getElementById('crypto-tbody');
+      const emptyMsg = document.getElementById('empty-msg');
+      tbody.innerHTML = '';
+
+      let totalGross = 0;
+      let binanceGross = 0;
+      let binanceCount = 0;
+
+      if (holdings.length === 0) {
+        emptyMsg.classList.remove('hidden');
+      } else {
+        emptyMsg.classList.add('hidden');
+        holdings.forEach(item => {
+          const coinId = resolveCryptoCoinId(item);
+          const symbol = coinId === 'bitcoin' ? 'BTC' : coinId.toUpperCase();
+          const isBrlUnit = item.unit === 'brl';
+          const hasManual = Number(item.manualAmountBRL) > 0;
+          const quoteBRL = getQuote(coinId, 'brl');
+          const gross = getItemGrossBRL(item);
+          const net = calcNetValue(gross);
+          totalGross += gross;
+
+          if (isBinanceBtcItem(item)) {
+            binanceGross += gross;
+            binanceCount++;
+          }
+
+          let qtyLabel = '';
+          if (isBrlUnit) {
+            qtyLabel = quoteBRL > 0
+              ? `≈ ${(gross / quoteBRL).toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${symbol} (base R$)`
+              : `Valor fixo em R$`;
+          } else if (item.unit === 'percent') {
+            qtyLabel = `${Number(item.holdingValue).toLocaleString('pt-BR')} % de 1 ${symbol}`;
+          } else {
+            qtyLabel = `${Number(item.holdingValue).toLocaleString('pt-BR', { maximumFractionDigits: 8 })} ${symbol}`;
+          }
+
+          const pending = !isBrlUnit && !hasManual && quoteBRL <= 0;
+          const grossText = pending ? 'Aguardando' : formatBRL(gross);
+          const netText = pending ? '—' : formatBRL(net);
+
+          const tagHtml = isBrlUnit
+            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400">valor R$</span>`
+            : (hasManual
+              ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">manual R$</span>`
+              : `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">auto: ${symbol}</span>`);
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-850/60 transition';
+          tr.innerHTML = `
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">${item.name}</span>
+                ${tagHtml}
+              </div>
+            </td>
+            <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap">${qtyLabel}</td>
+            <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap">${grossText}</td>
+            <td class="py-3.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${netText}</td>
+            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-2">
+                <button type="button" onclick="openEditModal('${item.id}')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-700 dark:text-slate-200 hover:text-amber-500 transition cursor-pointer">Editar</button>
+                <button type="button" onclick="deleteHolding('${item.id}')" title="Excluir" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      const totalNet = calcNetValue(totalGross);
+      const totalFee = totalGross - totalNet;
+
+      document.getElementById('total-gross-display').textContent = formatBRL(totalGross);
+      document.getElementById('total-fee-display').textContent = `- ${formatBRL(totalFee)}`;
+      document.getElementById('total-net-display').textContent = formatBRL(totalNet);
+      document.getElementById('total-count-label').textContent = `${holdings.length} posição(ões) cadastrada(s)`;
+
+      renderBuySimulator();
+
+      const binanceBox = document.getElementById('binance-btc-summary');
+      if (binanceCount > 0) {
+        binanceBox.classList.remove('hidden');
+        binanceBox.classList.add('flex');
+        document.getElementById('binance-btc-detail').textContent = `${binanceCount} posição(ões) na Binance`;
+        document.getElementById('binance-btc-gross').textContent = formatBRL(binanceGross);
+        document.getElementById('binance-btc-net').textContent = formatBRL(calcNetValue(binanceGross));
+      } else {
+        binanceBox.classList.add('hidden');
+        binanceBox.classList.remove('flex');
+      }
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function exportJSON() {
+      const payload = JSON.stringify({ holdings, cryptoQuotes, saleFeePct, buyBudgetBRL }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cripto-backup-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!', 'success');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          let list = [];
+          if (Array.isArray(parsed?.holdings)) {
+            list = parsed.holdings;
+          } else if (Array.isArray(parsed?.investments)) {
+            list = parsed.investments.filter(i => i && (i.kind === 'crypto' || i.kind === 'btc'));
+          } else if (Array.isArray(parsed)) {
+            list = parsed;
+          }
+
+          const incomingQuotes = parsed?.cryptoQuotes || parsed?.cryptoQuotesBRL;
+          if (incomingQuotes && typeof incomingQuotes === 'object') {
+            Object.entries(incomingQuotes).forEach(([id, val]) => {
+              if (typeof val === 'number') {
+                cryptoQuotes[id] = { brl: val, usd: getQuote(id, 'usd') };
+              } else if (val && typeof val === 'object') {
+                cryptoQuotes[id] = {
+                  brl: Number(val.brl) || getQuote(id, 'brl'),
+                  usd: Number(val.usd) || getQuote(id, 'usd')
+                };
+              }
+            });
+            saveCachedQuotes();
+          }
+
+          if (typeof parsed?.saleFeePct === 'number') {
+            saleFeePct = parsed.saleFeePct;
+            document.getElementById('sale-fee-input').value = saleFeePct;
+            localStorage.setItem(FEE_STORAGE_KEY, String(saleFeePct));
+          }
+          if (typeof parsed?.buyBudgetBRL === 'number') {
+            buyBudgetBRL = parsed.buyBudgetBRL;
+            document.getElementById('buy-budget-input').value = buyBudgetBRL;
+            localStorage.setItem(BUY_BUDGET_KEY, String(buyBudgetBRL));
+          }
+
+          const byId = new Map(holdings.map((h, idx) => [h.id, idx]));
+          let added = 0;
+          list.forEach(item => {
+            const id = item.id || `crypto_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const unit = ['btc', 'percent', 'brl'].includes(item.unit) ? item.unit : 'btc';
+            const record = {
+              id,
+              date: item.date || getTodayISO(),
+              name: item.name || item.asset || 'Bitcoin',
+              coinId: resolveCryptoCoinId(item),
+              unit,
+              holdingValue: Number(item.holdingValue) || 0,
+              manualAmountBRL: Number(item.manualAmountBRL) > 0 ? Number(item.manualAmountBRL) : null
+            };
+            if (byId.has(id)) {
+              holdings[byId.get(id)] = record;
+            } else {
+              byId.set(id, holdings.length);
+              holdings.push(record);
+              added++;
+            }
+          });
+
+          saveHoldings();
+          renderAll();
+          fetchCryptoPrices([], false);
+          showToast(`Importado: ${added} nova(s) posição(ões) cripto.`, 'success');
+        } catch (err) {
+          showToast('Erro ao ler o arquivo JSON.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function initSpeechRecognition() {
+      const micBtn = document.getElementById('mic-btn');
+      const micLabel = document.getElementById('mic-label');
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return;
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'pt-BR';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        micBtn.classList.add('mic-recording');
+        if (micLabel) micLabel.textContent = 'Ouvindo';
+      };
+      recognition.onresult = (e) => {
+        document.getElementById('smart-input').value = e.results[0][0].transcript;
+        handleSmartInput();
+      };
+      recognition.onend = () => {
+        isRecording = false;
+        micBtn.classList.remove('mic-recording');
+        if (micLabel) micLabel.textContent = 'Voz';
+      };
+
+      micBtn.addEventListener('click', () => {
+        if (isRecording) recognition.stop();
+        else try { recognition.start(); } catch (_) {}
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem(THEME_KEY) === 'light') {
+        document.documentElement.classList.remove('dark');
+      }
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      });
+
+      document.getElementById('smart-input').addEventListener('input', handleSmartInput);
+      document.getElementById('smart-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addCryptoEntry(); }
+      });
+
+      document.getElementById('edit-unit').addEventListener('change', syncEditModalLabel);
+      document.getElementById('edit-cancel').addEventListener('click', closeEditModal);
+      document.getElementById('edit-save').addEventListener('click', saveEdit);
+
+      loadState();
+      initSpeechRecognition();
+      updateLivePreview();
+      renderAll();
+      fetchCryptoPrices([], false);
+    });
+  </script>
+</body>
+</html>
